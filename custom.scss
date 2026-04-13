@@ -1,0 +1,39 @@
+/*-- scss:defaults --*/
+
+//$body-bg: #191919;
+//$body-color: #fff;
+//$link-color: #42affa;
+$presentation-h1-font-size: 1.4em;
+$presentation-h2-font-size: 1.2em;
+$presentation-h3-font-size: 1.0em;
+
+// Smaller text utility for dense slides
+.tiny {
+  font-size: 0.60em; // roughly 60% of base
+}
+
+// Slightly reduced table cell padding in tiny context
+.tiny table {
+  font-size: inherit;
+}
+
+// Highlight specific rows in tables
+.reveal table tr.row-highlight > th,
+.reveal table tr.row-highlight > td {
+  background-color: #95e7f7; // soft yellow for emphasis
+}
+
+/*-- scss:rules --*/
+
+.center-text {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 150px;
+  font-size:xxx-large;
+}
+
+//.reveal .slide blockquote {
+//  border-left: 3px solid $text-muted;
+//  padding-left: 0.5em;
+//}

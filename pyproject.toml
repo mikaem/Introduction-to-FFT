@@ -1,0 +1,12 @@
+[project]
+name = "fourier"
+version = "0.1.0"
+description = "Fourier Series and Fast Fourier Transform"
+requires-python = "==3.12.8"
+dependencies = [
+    "numpy>=2.0.0",
+    "matplotlib>=3.0.0",
+    "jupyter>=1.1.1",
+    "jupyter-cache>=0.4.2",
+    "ipython>=9.7.0",
+]

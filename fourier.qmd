@@ -1,0 +1,440 @@
+---
+title: "The Fast Fourier Transform"
+subtitle: "A short introduction"
+author: "Mikael Mortensen"
+place: "Kyoto University"
+date: "2026-04-13"
+
+execute:
+  cache: false
+  daemon: false
+  freeze: false
+
+jupyter: fourier
+
+format:
+  revealjs:
+    theme: ["sky", "custom.scss"]
+    transition: "fade"
+    smaller: true
+
+pandoc:
+  to: revealjs
+  #standalone: false
+  wrap: none
+  default-image-extension: png
+  html-math-method:
+    method: mathjax
+    url: >-
+      https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
+  slide-level: 2
+---
+
+# What is the Fourier transform?
+
+- **Definition:** A Fourier Transform is a mathematical operation that transforms a function of time (or space)  $u(x)$ into a function of frequency $\hat{u}(k)$ and vice versa.
+
+$$
+\hat{u}(k) = \int_{-\infty}^{\infty} u(x) e^{-i k x} \, dx, \quad k \in \mathbb{R}
+$$
+
+$$
+u(x) = \int_{-\infty}^{\infty} \hat{u}(k) e^{i k x} \, dk, \quad x \in \mathbb{R}
+$$
+
+where $i$ is the imaginary unit, $k$ is the frequency variable, and $x$ is the spatial or time variable. The first equations is called the forward Fourier transform, and the second is called the inverse Fourier transform.
+
+## The Discrete Fourier Transform (DFT)
+
+Let the spatial domain $x$ be discretized into $N$ points, such that
+
+$$
+x_j = \frac{2\pi j}{N}, j=0, 1, \ldots, N-1
+$$
+
+and let $u_j=u(x_j)$. The DFT is then defined as the Fourier transform using a quadrature rule for numerical integration and integer wavenumbers $k=0, 1, \ldots, N-1$, which leads to the following formulas:
+
+$$
+\hat{u}_k =\frac{2\pi}{N} \sum_{j=0}^{N-1} u_j e^{-i 2 \pi k j / N}, k=0, 1, \ldots, N-1
+$$
+
+$$
+u_j = \frac{1}{2\pi} \sum_{k=0}^{N-1} \hat{u}_k e^{i 2 \pi k j / N}, j=0, 1, \ldots, N-1
+$$
+
+## What does it mean to transform a function into the frequency domain?
+
+Assume that we have a signal $u_j=u(x_j)$ defined at 100 discrete (uniform) points in the spatial domain.
+
+```{python}
+#| fig-align: center
+import numpy as np
+import matplotlib.pyplot as plt
+# Define the spatial domain
+N = 100
+x = np.linspace(0, 2*np.pi, N, endpoint=False)
+# Define a signal in the spatial domain
+u = np.sin(2 * x) + 0.5 * np.sin(5 * x) + 0.25 * np.sin(10 * x)
+# Plot the signal in the spatial domain
+plt.figure(figsize=(10, 2))
+plt.plot(x, u, label='Signal in Spatial Domain')
+plt.title('Signal in Spatial Domain')
+plt.xlabel('x')
+plt.ylabel('$u(x_j)$')
+plt.legend()
+#plt.grid()
+plt.show()
+```
+
+What can be said about the signal $u_j$? Which frequencies are present in the signal? The Fourier transform $\hat{u}_k$ provides an answer to this question.
+
+## The DFT isolates the frequencies in a signal
+
+The signal $\{u_j\}_{j=0}^{N-1}$ in the previous slide is a combination of three sine waves with frequencies 2, 5, and 10.
+
+$$
+u_j = \sin(2 x_j) + \frac{1}{2} \sin(5 x_j) + \frac{1}{4} \sin(10 x_j), \quad j=0, 1, \ldots, N-1
+$$
+
+::: {.fragment}
+
+The Fourier transform $\hat{u}_k$ will show peaks at these frequencies, indicating their presence in the signal.
+
+```{python}
+#| fig-align: center
+u_hat = np.fft.fft(u) * (2 * np.pi / N)
+# Plot the magnitude of the Fourier transform
+plt.figure(figsize=(10, 2))
+plt.stem(np.arange(N), np.abs(u_hat))
+plt.title('Magnitude of the Fourier Transform')
+plt.xlabel('Frequency Index k')
+plt.ylabel('$|\hat{u}_k|$')
+plt.legend(["DFT(u)"])
+plt.xlim(0, N//2)  # Show only the positive frequencies
+plt.grid()
+plt.show()
+```
+So instead of storing N points in the spatial domain, we can store 3 points in the frequency domain -> data compression.
+:::
+
+# How to compute the DFT?
+
+Consider the non-normalized DFT formula:
+
+$$
+\hat{u}_k = \sum_{j=0}^{N-1} u_j e^{-i 2 \pi k j / N}, k=0, 1, \ldots, N-1
+$$
+
+If we switch to matrix notation, we can write the DFT as a matrix-vector multiplication:
+$$
+\boldsymbol{\hat{u}} = F \boldsymbol{u}
+$$
+where $F$ is the DFT matrix with entries $F_{kj} = e^{-i 2 \pi k j / N}$ and
+
+$$
+\begin{align*}
+\boldsymbol{\hat{u}}&=\{\hat{u}_k\}_{k=0}^{N-1} \\
+\boldsymbol{u}&=\{u_j\}_{j=0}^{N-1}
+\end{align*}
+$$
+
+## Computational Cost of the DFT
+
+The matrix-vector product
+
+$$
+\boldsymbol{\hat{u}} = F \boldsymbol{u}
+$$
+
+requires for each row of $F$ to compute $N$ multiplications and $N-1$ additions, leading to a total of $2N^2-N$ floating point operations (flops) for computing a DFT of length $N$. We say the cost is $\mathcal{O}(N^2)$.
+
+The Fast Fourier Transform (FFT) is an algorithm that reduces this computational cost to $\mathcal{O}(N \log N)$, making it feasible to compute DFTs for large values of $N$.
+
+## History of the Fast Fourier Transform (FFT) - The Cooley-Tukey Algorithm
+
+In 1965, Cooley and Tukey published what they believed to be the first efficient DFT algorithm. It revolutionized the field of signal processing and quickly became very popular.
+
+- Cooley, James W.; Tukey, John W. (1965). "An algorithm for the machine calculation of complex Fourier series". Math. Comput. 19 (90): 297–301. doi:10.2307/2003354. JSTOR 2003354.
+
+::: {.fragment}
+However, it soon became apparent that the algorithm had been discovered multiple times before...
+:::
+
+## History of the Fast Fourier Transform (FFT) - The discoveries in 1965-1970
+
+*The fast Fourier transform algorithm has a long and interesting history that has only recently been appreciated...*
+
+  - Cooley, James W.; Lewis, Peter A. W.; Welch, Peter D. (1967). "Historical notes on the fast Fourier transform" (PDF). IEEE Transactions on Audio and Electroacoustics. 15 (2): 76–79.
+
+::: {.fragment}
+References in the above paper include:
+
+  -  G. C. Danielson and C. Lanczos. “Some improvements in practical Fourier analysis and their application to X-ray scattering from liquids” J. Franklin Inst. vol. 233, pp. 365-380 and 43-52, April 1942
+  - K. Stumpff Tafeln und Aufgaben zur Harmonischen Analyse und Periodogrammrechnung. Berlin: Springer, 1939
+  - C. Runge. Zeit. für Math. und Physik, vol. 48. p. 443. 1903
+:::
+
+## The true discovery of the FFT - Carl Friedrich Gauss (1777-1855)
+
+:::: {.columns}
+
+::: {.column width="50%"}
+
+In 1965 the world had still not grasped the full genius of Carl Friedrich Gauss!
+
+::: {.fragment}
+In 1805 Gauss needed the DFT in order to calculate astronomical orbits more accurately. He found the computations of the DFT to be too expensive and elaborate, so he developed an algorithm to do it more quickly.
+:::
+
+::: {.fragment}
+Gauss never published his algorithm, and it was only discovered in his unpublished notes in the 20th century.
+:::
+
+::: {.fragment}
+The algorithm is essentially the same as the Cooley-Tukey algorithm 😃
+:::
+
+:::
+
+::: {.column width="50%"}
+![](500px-Carl_Friedrich_Gauss_1840_by_Jensen.jpg)
+:::
+
+::::
+
+# The FFT Algorithm
+
+## The FFT Algorithm for powers of 2 length DFTS
+
+The FFT algorithm is most easily understood for DFTs of length $N$ that are powers of 2, i.e., $N=2^m$ for some integer $m$. The non-normalized DFT is still
+
+$$
+\hat{u}_k = \sum_{j=0}^{N-1} u_j e^{-i 2 \pi k j / N}, \quad k=0, 1, \ldots, N-1
+$$
+
+::: {.fragment}
+Assuming $N=2^m$ the above can be written for $k=0, 1, \ldots, N-1$ as
+
+$$
+\hat{u}_k = \underbrace{\sum_{j=0}^{N/2-1} u_{2j} e^{-i 2 \pi k (2j) / N}}_{\text{Even numbers $u_{2j}$}} + \underbrace{\sum_{j=0}^{N/2-1} u_{2j+1} e^{-i 2 \pi k (2j+1) / N}}_{\text{Odd numbers $u_{2j+1}$}}
+$$
+
+This rewritten form is exactly the same as the original DFT, so nothing has changed.
+:::
+
+## The FFT Algorithm (continued)
+
+$$
+\hat{u}_k = \underbrace{\sum_{j=0}^{N/2-1} u_{2j} e^{-i 2 \pi k (2j) / N}}_{\text{Even numbers $u_{2j}$}} + \underbrace{\sum_{j=0}^{N/2-1} u_{2j+1} e^{-i 2 \pi k (2j+1) / N}}_{\text{Odd numbers $u_{2j+1}$}}
+$$
+
+The algorithm starts by factoring out the term $e^{-i 2 \pi k / N}$ from the second sum
+
+$$
+\hat{u}_k = \underbrace{\sum_{j=0}^{N/2-1} u_{2j} e^{-i 2 \pi k j / (N/2)}}_{\text{DFT of size N/2}} + e^{-i 2 \pi k / N} \underbrace{\sum_{j=0}^{N/2-1} u_{2j+1} e^{-i 2 \pi k j / (N/2)}}_{\text{DFT of size N/2}}
+$$
+
+Still everything is exactly the same, but now we have expressed the DFT of size $N$ in terms of two DFTs of size $N/2$.
+
+::: {.fragment}
+The only problem is that the DFT of size $N/2$ leads to frequencies in the range $k=0, 1, \ldots, N/2-1$, so need to handle remaining frequencies separately.
+:::
+
+## The FFT Algorithm (continued 2)
+
+$$
+\hat{u}_k = \underbrace{\sum_{j=0}^{N/2-1} u_{2j} e^{-i 2 \pi k j / (N/2)}}_{E_k} + e^{-i 2 \pi k / N} \underbrace{\sum_{j=0}^{N/2-1} u_{2j+1} e^{-i 2 \pi k j / (N/2)}}_{O_k}
+$$
+
+The DFTs of half size $N/2$ are denoted by $E_k$ and $O_k$ and they can be computed as any DFT of size $N/2$ for $k=0, 1, \ldots, N/2-1$
+$$
+\begin{align*}
+E_k = \sum_{j=0}^{N/2-1} u_{2j} e^{-i 2 \pi k j / (N/2)}, \quad k=0, 1, \ldots, N/2-1 \\
+O_k = \sum_{j=0}^{N/2-1} u_{2j+1} e^{-i 2 \pi k j / (N/2)}, \quad k=0, 1, \ldots, N/2-1
+\end{align*}
+$$
+
+## The FFT Algorithm (continued 3)
+
+Hence for $k=0, 1, \ldots, N/2-1$ we can write
+$$
+\hat{u}_k = E_k + e^{-i 2 \pi k / N} O_k
+$$
+
+What about the remaining frequencies $k=N/2, N/2+1, \ldots, N-1$?
+
+::: {.fragment}
+Remember that the original manipulation is exact for all $k=0, 1, \ldots, N-1$ and not just for $k=0, 1, \ldots, N/2-1$.
+
+$$
+\hat{u}_k = \sum_{j=0}^{N/2-1} u_{2j} e^{-i 2 \pi k j / (N/2)} + e^{-i 2 \pi k / N} \sum_{j=0}^{N/2-1} u_{2j+1} e^{-i 2 \pi k j / (N/2)}
+$$
+
+:::
+
+::: {.fragment}
+Hence we can write for $k=0, 1, \ldots, N/2-1$ that
+
+$$
+\hat{u}_{k+N/2} = \sum_{j=0}^{N/2-1} u_{2j} e^{-i 2 \pi (k+N/2) j / (N/2)} + e^{-i 2 \pi (k+N/2) / N} \sum_{j=0}^{N/2-1} u_{2j+1} e^{-i 2 \pi (k+N/2) j / (N/2)}
+$$
+:::
+
+## The FFT Algorithm (continued 4)
+
+Wit a bit of trivial manipulations we can write
+$$
+\hat{u}_{k+N/2} = \sum_{j=0}^{N/2-1} u_{2j} e^{-i 2 \pi k j / (N/2)} e^{-i 2 \pi j} + e^{-i 2 \pi k / N} e^{-i \pi} \sum_{j=0}^{N/2-1} u_{2j+1} e^{-i 2 \pi k j / (N/2)} e^{-i 2 \pi j}
+$$
+
+::: {.fragment}
+
+Since $e^{-i 2 \pi j} = 1$ and $e^{-i \pi} = -1$ for all integers $j$, we can simplify the above expression
+
+$$
+\hat{u}_{k+N/2} = E_k - e^{-i 2 \pi k / N} O_k
+$$
+
+:::
+
+::: {.fragment}
+
+In summary, for $k=0, 1, \ldots, N/2-1$
+
+$$
+\begin{align*}
+\hat{u}_k &= E_k + e^{-i 2 \pi k / N} O_k,  \\
+\hat{u}_{k+N/2} &= E_k - e^{-i 2 \pi k / N} O_k,
+\end{align*}
+$$
+
+:::
+
+## The FFT Algorithm (summary)
+
+1. Compute the DFTs of the even and odd indexed elements of the input sequence, which are of size $N/2$.
+2. Combine the results to get the DFT of the original sequence of size $N$.
+
+The cost of computing the DFT this way is approximately half the cost of the original DFT of size $N$.
+
+::: {.fragment}
+
+However, the DFTs of size $N/2$ can also be computed using the same algorithm, which leads to a recursive implementation!
+
+The total cost of the FFT algorithm can be shown to be $\mathcal{O}(N \log N)$.
+
+:::
+
+# Is it difficult to implement?
+
+## Python Implementation of the power-2 FFT
+
+```{python}
+#| echo: true
+import numpy as np
+def fft(x):
+    N = len(x)
+    if N <= 1:
+        return x
+    even = fft(x[0::2])   # <-- recursion
+    odd  = fft(x[1::2])   # <-- recursion
+    k = np.arange(N // 2)
+    T = np.exp(-2j * np.pi * k / N) * odd
+    return np.concatenate([even + T, even - T])
+```
+
+::: {.fragment}
+
+Test the implementation against the built-in numpy FFT function to verify correctness:
+
+```{python}
+#| echo: true
+N = 128
+x = np.linspace(0, 2*np.pi, N, endpoint=False)
+u = np.sin(2 * x) + 0.5 * np.sin(5 * x) + 0.25 * np.sin(10 * x)
+u_hat = fft(u)
+u_hat2 = np.fft.fft(u)
+assert np.allclose(u_hat, u_hat2)
+```
+:::
+
+
+## The FFT Algorithm for non-powers of 2
+
+::: {.incremental}
+- The FFT algorithm can be adapted to handle DFTs of length $N$ that are not powers of 2 by factoring $N$ into its prime factors and applying the algorithm recursively on the factors.
+  - Power of three $N=3^m$, use: $\hat{u}_{3j}, \hat{u}_{3j+1}, \hat{u}_{3j+2}$, continue as before.
+  - You get the same scaling $\mathcal{O}(N \log N)$ as for powers of 2, but the implementation is more complex and slightly less efficient.
+- There are also other algorithms for computing the DFT, such as the Bluestein's algorithm and the Rader's algorithm, which can handle DFTs of arbitrary length. Mixed-radix FFT algorithms can also be used to handle composite lengths.
+:::
+
+## Multidimensional FFTs
+
+A bit messy to write down, but the idea is simple: apply the 1D FFT along each dimension of the data. For example, for a 2D image, the 2D FFT can be computed by first applying the 1D FFT to each row of the image and then applying the 1D FFT to each column of the result.
+
+::: {.fragment}
+
+The 2D DFT of a 2D signal $u_{j_1, j_2}$ defined on a grid of size $N_1 \times N_2$ is given by
+
+$$
+\hat{u}_{k_1, k_2} = \sum_{j_1=0}^{N_1-1} \sum_{j_2=0}^{N_2-1} u_{j_1, j_2} e^{-i 2 \pi (k_1 j_1 / N_1 + k_2 j_2 / N_2)}
+$$
+
+for $k_1=0, 1, \ldots, N_1-1$ and $k_2=0, 1, \ldots, N_2-1$. The computational cost of the multidimensional FFT is $\mathcal{O}(N_1 N_2 \log (N_1 N_2))$ for a 2D FFT of size $N_1 \times N_2$.
+
+:::
+
+::: {.fragment}
+3D FFTs and higher-dimensional FFTs can be computed similarly by applying the 1D FFT along each dimension.
+:::
+
+## Example of a 2D FFT
+
+```{python}
+#| echo: true
+import numpy as np
+import matplotlib.pyplot as plt
+# Create a 2D signal (image)
+N1, N2 = 8, 8
+x = np.linspace(0, 2*np.pi, N1, endpoint=False)
+y = np.linspace(0, 2*np.pi, N2, endpoint=False)
+X, Y = np.meshgrid(x, y, indexing='ij')
+u = np.exp(1j * (X + Y)) + 0.5 * np.exp(1j * (2 * X + 3 * Y))
+# Compute the 2D FFT
+u_hat = np.fft.fft2(u)
+#u_hat = np.fft.fft(np.fft.fft(u, axis=0), axis=1) # Alternative
+```
+
+::: {.fragment}
+```{python}
+#| fig-align: center
+# Plot the magnitude of the 2D FFT
+plt.figure(figsize=(4, 4))
+plt.imshow(np.abs(u_hat))
+plt.title('Magnitude of the 2D FFT')
+plt.xlabel('Frequency Index k2')
+plt.ylabel('Frequency Index k1')
+plt.colorbar(label='$|\hat{u}_{k_1, k_2}|$')
+plt.show()
+```
+:::
+---
+
+## Applications of FFT
+
+::: {style="font-size: 0.90em;"}
+- **Audio Compression:** MP3 and AAC encoding.
+- **Image Compression:** JPEG and related transform-based codecs.
+- **Convolutional Neural Networks:** Efficient convolution via FFT.
+- **Wireless Communications:** OFDM in Wi-Fi, 4G, and 5G.
+- **Medical Imaging:** Fast reconstruction in MRI.
+- **Condition Monitoring:** Vibration spectrum analysis for machinery fault detection.
+- **Astronomy:** Detecting periodic signals in light curves.
+- **Radar and Sonar:** Range/Doppler processing.
+- **Seismology:** Frequency analysis of earthquake waveforms.
+- **Speech Processing:** Pitch/formant analysis and noise reduction.
+- **Power Systems:** Harmonic analysis of voltage/current signals.
+- **Computational PDEs:** Spectral and pseudo-spectral solvers.
+- **Convolution Acceleration:** Fast filtering and correlation in large datasets.
+- **etc etc...**
+:::
